@@ -74,12 +74,15 @@ test("the packaged app starts, browses, blocks, and ignores the dev and test hoo
     // The overlay page (second renderer entry) is packaged too: it is pre-warmed after the window shows.
     await expect.poll(() => pages().some((page) => page.url() === OVERLAY_URL)).toBe(true);
 
-    const address = chrome.getByLabel("Barre d'adresse");
+    // Test hooks (BROWSER_TEST_LOCALE) are ignored once packaged: the UI follows the system language.
+    const address = chrome.getByLabel(/^(Barre d'adresse|Address bar)$/);
     await address.fill(server.url("/shields"));
     await address.press("Enter");
     await expect(chrome.locator(".tab.active .title")).toHaveText("Shields");
     // The seeded engine blocks the decoys (BROWSER_TEST_FILTERS pointed nowhere and was ignored).
-    await expect(chrome.locator(".address .shield .count")).toHaveText("2");
+    // The shields live behind the lock (ADR-045); its title carries the count, in either language.
+    const lock = chrome.getByRole("button", { name: /^(Infos sur le site|Site info)/i });
+    await expect(lock.first()).toHaveAttribute("title", /\(2 (bloqués|blocked)\)/);
     await expect.poll(() => pages().some((page) => page.url() === server.url("/shields"))).toBe(true);
     const tab = pages().find((page) => page.url() === server.url("/shields"))!;
     expect(await tab.evaluate("window.adLoaded === true")).toBe(false);
